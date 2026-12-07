@@ -175,7 +175,7 @@ for (const r of qrows) {
   if (OLD && !OLD.has(n) && !(ALLOW_NEW && n >= ALLOW_NEW)) { notAllowed.push(n); }
   else (INDEX[key] = INDEX[key] || []).push(n);
   let quote = String(r.qt || '').trim();
-  if (!quote && d.src !== 'exam') { quote = bestQuote(d.sid, String(d.q || ''), (d.o || []).map(o => o.t).join(' ')); if (!quote) noQuote++; }
+  if (!quote && d.src !== 'exam' && d.src !== 'portal') { quote = bestQuote(d.sid, String(d.q || ''), (d.o || []).map(o => o.t).join(' ')); if (!quote) noQuote++; }
   if (!quote) noQuote++;
   const ev = String(r.ev || '');
   if (ev.trim()) withEv++;

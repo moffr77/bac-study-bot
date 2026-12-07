@@ -22,7 +22,7 @@ Why: the D1 free tier allows 5 million row reads a day. Serving questions and se
 ## Build and deploy (you supply your own data)
 You need a question dump (`{n, id, data, k, ev, qt}` per line) and passage files (`{book, subject, page, text, part}` per line). Neither is in this repo.
 
-To add your own material: `src/import-exam.py` turns exam HTML files of the shape `const QUESTIONS = [[stem, [options], keyIndex, explanation], ...]` into dump rows (it dedupes against the dump you give it), and `src/build-book.py` with `src/repair-book.py` turn a PDF into passage rows, including the workaround for Chrome-printed PDFs whose Arabic text layer comes out in visual order.
+To add your own material: `src/import-exam.py` and `src/import-portal.py` turn exam HTML files (single exam, or a multi-subject portal) of the shape `const QUESTIONS = [[stem, [options], keyIndex, explanation], ...]` into dump rows (it dedupes against the dump you give it), and `src/build-book.py` with `src/repair-book.py` turn a PDF into passage rows, including the workaround for Chrome-printed PDFs whose Arabic text layer comes out in visual order.
 1. Copy `deploy/wrangler.toml`, fill in `YOUR_D1_DATABASE_ID` and `YOUR_KV_NAMESPACE_ID`.
 2. Set Worker secrets: BOT_TOKEN, GEMINI_KEY (up to three), GROQ_KEY, OPENROUTER_KEY. Use `wrangler secret put`.
 3. Replace the placeholders at the top of `src/worker.template.js` (DEBUG_TOKEN, CHANNEL_LINK) and the three app URLs.
