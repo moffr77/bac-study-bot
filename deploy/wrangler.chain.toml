@@ -1,0 +1,20 @@
+# bac-study-bot deploy config, matches the live script's settings read from the API on 2026-12-06:
+# compatibility_date 2025-01-01, 6 bindings (4 secrets + D1 DB + KV QUIZ).
+name = "bac-study-bot"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+compatibility_flags = []
+no_bundle = true
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bac-state"
+database_id = "YOUR_D1_DATABASE_ID"
+
+[[kv_namespaces]]
+binding = "QUIZ"
+id = "YOUR_KV_NAMESPACE_ID"
+
+[ai]
+binding = "AI"

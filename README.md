@@ -1,0 +1,32 @@
+# Baccalaureate study bot (Telegram, Cloudflare Workers)
+
+A Telegram quiz and study bot for the Egyptian Baccalaureate, second secondary year. It runs on the Cloudflare free tier as one Worker. This repo holds the code only. It does not hold the question bank, any book text, or any key.
+
+## What it does
+- /start lets a student pick a track and a subject, then serves multiple-choice questions, grades them, and shows the stored explanation with a page citation.
+- Free-text questions get an answer grounded in book passages, with a provider chain: Gemini, then Cloudflare Workers AI, then Groq, then OpenRouter, then a clean Arabic "try again" message.
+- Photo questions use a vision model, then match the text to a stored question.
+- In a group: "نزل 5 اسئله برمجه" or `/exam كيمياء 10` posts quiz-type polls with the correct option marked.
+
+## Architecture
+The Worker is built, not hand-written. `src/worker.template.js` is the base. A chain of idempotent patch scripts in `src/` (patch.py, patch-ai.py, patch-prov.py, patch-bundle.py, patch-webapp.py, patch-youtube.py, patch-exam.py, patch-numwords.py, patch-group.py) turns a baseline Worker into the version that reads questions and book passages from the bundle instead of a database. `scripts/build.mjs` then embeds the question index, the question bank and the grounding passages into one JavaScript file.
+
+Why: the D1 free tier allows 5 million row reads a day. Serving questions and searching passages from the bundle uses none. D1 is still used for per-student progress, and the bot degrades (no saved progress) rather than failing when D1 is down.
+
+## Free-tier limits that shaped it
+- D1: 5M rows read and 100k rows written per day, reset at 00:00 UTC.
+- Workers: 100k requests per day. Script size limit 64 MiB uncompressed (check the current Cloudflare docs).
+- Groq and OpenRouter free models have daily token caps, so free-text answers are limited; quiz and grading are not.
+
+## Build and deploy (you supply your own data)
+You need a question dump (`{n, id, data, k, ev, qt}` per line) and passage files (`{book, subject, page, text, part}` per line). Neither is in this repo.
+1. Copy `deploy/wrangler.toml`, fill in `YOUR_D1_DATABASE_ID` and `YOUR_KV_NAMESPACE_ID`.
+2. Set Worker secrets: BOT_TOKEN, GEMINI_KEY (up to three), GROQ_KEY, OPENROUTER_KEY. Use `wrangler secret put`.
+3. Replace the placeholders at the top of `src/worker.template.js` (DEBUG_TOKEN, CHANNEL_LINK) and the three app URLs.
+4. `node scripts/build.mjs --dump dump.jsonl --chunks none --exclude-book none --merge a.jsonl,b.jsonl --subject-map scripts/submap.json --out dist/worker.js`
+5. `scripts/gate.sh <build-log> dist/worker.js` must print GATE PASS, then `wrangler deploy`.
+6. Tests run on synthetic data: `node tests/test.mjs`, `tests/test-ai.mjs`, `tests/test-retrieval.mjs`.
+Paths in the scripts assume the original working directory and may need editing.
+
+## Content
+Question text and book passages are third party educational material and are not included.

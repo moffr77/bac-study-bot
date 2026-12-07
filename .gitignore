@@ -1,0 +1,7 @@
+dist/
+up/
+*.jsonl
+*.tgz
+.wrangler/
+worker.js
+.env
