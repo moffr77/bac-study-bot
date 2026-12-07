@@ -37,3 +37,8 @@ Paths in the scripts assume the original working directory and may need editing.
 
 ## Content
 Question text and book passages are third party educational material and are not included.
+
+## The encyclopedia (4,000 questions)
+`src/parse-encyclopedia.py` reads «الموسوعة الشاملة — 4000 سؤال وإجابة» from its PDF text layer: words by coordinate (Arabic runs are stored character-reversed), the four options from the 2x2 grid (أ/ب over ج/د) or the single row of four, the English section left-to-right with A) B) C) D), and the answer appendix from the table at the end. `src/arabic_repair.py` un-visuals each word and repairs the reversed lam-alef ligature against a lexicon; it also rejoins words that Chrome split around a diacritic, then drops the diacritics. `src/import-encyclopedia.py` keeps only questions that parse with four distinct options (or صح/خطأ) and whose answer matches the appendix, dedupes them, and writes dump rows.
+
+Of 4,000 questions, 2,746 pass that bar and were added to the bank (nothing was replaced). Math is the weak subject - the PDF draws fractions, exponents and comparison signs as separate glyphs above the text line, so formulas lose their operators and those questions are dropped rather than guessed.
