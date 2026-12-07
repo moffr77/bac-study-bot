@@ -7,9 +7,10 @@ A Telegram quiz and study bot for the Egyptian Baccalaureate, second secondary y
 - Free-text questions get an answer grounded in book passages, with a provider chain: Gemini, then Cloudflare Workers AI, then Groq, then OpenRouter, then a clean Arabic "try again" message.
 - Photo questions use a vision model, then match the text to a stored question.
 - In a group: "نزل 5 اسئله برمجه" or `/exam كيمياء 10` posts quiz-type polls with the correct option marked.
+- Plain Egyptian Arabic, no slash and no English: "ابدأ" or "القائمة" for the menu, "المواد" or "غير المادة" for subjects, "سؤال" or "امتحني" for the next question, "تقدمي" or "نتيجتي" for progress, "مادة الكيمياء" to pick a subject, "امتحن نفسك" for the full exam link. In a group the same words work behind "يا بكالوريا", so ordinary chatter never triggers them. Slash commands remain as a fallback.
 
 ## Architecture
-The Worker is built, not hand-written. `src/worker.template.js` is the base. A chain of idempotent patch scripts in `src/` (patch.py, patch-ai.py, patch-prov.py, patch-bundle.py, patch-webapp.py, patch-youtube.py, patch-exam.py, patch-numwords.py, patch-group.py) turns a baseline Worker into the version that reads questions and book passages from the bundle instead of a database. `scripts/build.mjs` then embeds the question index, the question bank and the grounding passages into one JavaScript file.
+The Worker is built, not hand-written. `src/worker.template.js` is the base. A chain of idempotent patch scripts in `src/` (patch.py, patch-ai.py, patch-prov.py, patch-bundle.py, patch-webapp.py, patch-youtube.py, patch-exam.py, patch-numwords.py, patch-group.py, patch-arabic.py) turns a baseline Worker into the version that reads questions and book passages from the bundle instead of a database. `scripts/build.mjs` then embeds the question index, the question bank and the grounding passages into one JavaScript file.
 
 Why: the D1 free tier allows 5 million row reads a day. Serving questions and searching passages from the bundle uses none. D1 is still used for per-student progress, and the bot degrades (no saved progress) rather than failing when D1 is down.
 
@@ -20,6 +21,8 @@ Why: the D1 free tier allows 5 million row reads a day. Serving questions and se
 
 ## Build and deploy (you supply your own data)
 You need a question dump (`{n, id, data, k, ev, qt}` per line) and passage files (`{book, subject, page, text, part}` per line). Neither is in this repo.
+
+To add your own material: `src/import-exam.py` turns exam HTML files of the shape `const QUESTIONS = [[stem, [options], keyIndex, explanation], ...]` into dump rows (it dedupes against the dump you give it), and `src/build-book.py` with `src/repair-book.py` turn a PDF into passage rows, including the workaround for Chrome-printed PDFs whose Arabic text layer comes out in visual order.
 1. Copy `deploy/wrangler.toml`, fill in `YOUR_D1_DATABASE_ID` and `YOUR_KV_NAMESPACE_ID`.
 2. Set Worker secrets: BOT_TOKEN, GEMINI_KEY (up to three), GROQ_KEY, OPENROUTER_KEY. Use `wrangler secret put`.
 3. Replace the placeholders at the top of `src/worker.template.js` (DEBUG_TOKEN, CHANNEL_LINK) and the three app URLs.

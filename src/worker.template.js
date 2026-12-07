@@ -684,6 +684,60 @@ function parseBatchVerb(text) {
   const num = numIn(t);
   return { count: num ? Math.min(BATCH_MAX, Math.max(1, Number(num[1]))) : BATCH_DEFAULT, sid: r.sid, lg: r.lg, natural: true };
 }
+// ---------- plain Egyptian Arabic commands (no slash, no English) ----------
+const ARA_HELP =
+  '<b>تكلم معايا عربي عادي، من غير سلاش:</b>\n' +
+  '• «ابدأ» أو «القائمة» — اختيار المسار والمواد\n' +
+  '• «المواد» أو «غير المادة» — تختار مادة\n' +
+  '• «سؤال» أو «امتحني» — سؤال جديد\n' +
+  '• «تقدمي» أو «نتيجتي» — نتيجتك\n' +
+  '• «نزّل 10 اسئله كيمياء» — امتحان (في الجروب اكتب «يا بكالوريا» قبلها)\n' +
+  '• «امتحن نفسك» — اختبار المنهج كامل';
+const ARA_TRACK_WORDS = [
+  ['ادبي', 'arts-humanities'], ['اداره واعمال', 'business'], ['اداره و اعمال', 'business'],
+  ['بيزنس', 'business'], ['هندسه وعلوم حاسب', 'engineering-computerscience'],
+  ['هندسه و علوم حاسب', 'engineering-computerscience'], ['هندسه', 'engineering-computerscience'],
+  ['طب وعلوم حياه', 'medicine-lifesciences'], ['طب و علوم حياه', 'medicine-lifesciences'],
+  ['علوم حياه', 'medicine-lifesciences'], ['طب', 'medicine-lifesciences'],
+];
+const ARA_START = /^(?:ابدا|ابدا من الاول|ابدا المذاكره|يلا نبدا|نبدا|القائمه|المنيو|منيو|البدايه|سجلني|عايز ابدا|اختار مساري|مسار جديد|غير المسار|رجعت|من الاول|الرئيسيه)$/;
+const ARA_SUBS = /^(?:المواد|قائمه المواد|مواد|غير الماده|اغير الماده|عايز اغير الماده|اختار ماده|ماده تانيه|غير الماده التخصصيه|اختار مادتي)$/;
+const ARA_QUIZ = /^(?:سؤال|سؤال جديد|سؤال تاني|سؤال كمان|هات سؤال|هاتلي سؤال|عايز سؤال|اسالني|اسالني سؤال|امتحني|كمل|يلا سؤال|اختبرني سؤال)$/;
+const ARA_PROGRESS = /^(?:تقدمي|نتيجتي|درجاتي|مستواي|انا فين|كام حليت|احصائياتي|النتيجه|نتيجتي ايه)$/;
+const ARA_HELP_RE = /^(?:المساعده|اوامرك|الاوامر|اوامر البوت|ازاي استخدمك|ازاي استعمل البوت|تقدر تعمل ايه)$/;
+function arabicIntent(text, isGroup) {
+  let t = normAr(AR_DIGITS(text)).replace(/[؟?!.،]+$/, '').trim();
+  const m = /^(?:يا\s+)?بكالوريا\s+([\s\S]+)$/.exec(t);
+  if (m) t = m[1].trim();
+  else if (isGroup) return null;
+  if (ARA_START.test(t)) return { k: 'start' };
+  if (ARA_SUBS.test(t)) return { k: 'subs' };
+  if (ARA_QUIZ.test(t)) return { k: 'quiz' };
+  if (ARA_PROGRESS.test(t)) return { k: 'progress' };
+  if (ARA_HELP_RE.test(t)) return { k: 'help' };
+  if (/(?:^|\s)(?:مسار|مساري)(?:\s|$)/.test(t) || /^(?:انا|عايز|ادخل|سجل)/.test(t)) {
+    const tr = ARA_TRACK_WORDS.find(([w]) => t === w || t.endsWith(' ' + w));
+    if (tr) return { k: 'track', v: tr[1] };
+  }
+  const sb = /^(?:ماده|عايز ماده|اختار ماده|انا في ماده)\s+([\s\S]+)$/.exec(t);
+  if (sb) return { k: 'subject', v: sb[1] };
+  return null;
+}
+async function runArabic(env, msg, a) {
+  const chat = msg.chat.id;
+  if (a.k === 'start') return onStart(env, chat);
+  if (a.k === 'subs') return onSubs(env, chat);
+  if (a.k === 'quiz') { const st = await getState(env, chat); return serveQuestion(env, chat, st); }
+  if (a.k === 'progress') return onProgress(env, chat);
+  if (a.k === 'help') return send(env, chat, CAPS + '\n\n' + ARA_HELP);
+  if (a.k === 'track') return onTrack(env, chat, a.v);
+  if (a.k === 'subject') {
+    const r = resolveSubject(a.v);
+    if (!r.sid) return send(env, chat, 'مش لاقي المادة دي. المواد: ' + Object.values(SUBJ).join('، '));
+    return onSubject(env, chat, r.sid);
+  }
+  return null;
+}
 function parseBatchGroup(text) {
   const t = normAr(AR_DIGITS(text));
   if (!SEND_VERB.test(t) || !QUIZ_WORD.test(t)) return null;
@@ -1272,6 +1326,10 @@ export default {
       const req = msg.chat.type === 'private' ? (parseBatch(text) || parseBatchNatural(text) || parseBatchVerb(text)) : (parseBatch(text) || parseBatchGroup(text));
       if (req) { await handleBatch(env, msg, req); return new Response('ok'); }
     }
+    if (!text.startsWith('/')) {
+      const ara = arabicIntent(text, msg.chat.type !== 'private');
+      if (ara) { await runArabic(env, msg, ara); return new Response('ok'); }
+    }
     if (msg.chat.type !== 'private' && msg.reply_to_message && !text.startsWith('/')) {
       if (await handleModerator(env, msg)) return new Response('ok');
     }
@@ -1280,8 +1338,8 @@ export default {
     else if (cmd === '/quiz') { const st = await getState(env, chat); await serveQuestion(env, chat, st); }
     else if (cmd === '/progress') await onProgress(env, chat);
     else if (cmd === '/exam' || cmd === '/test') { const rest = text.replace(/^\S+\s*/, ''); const req = parseBatch('بكالوريا نزل ' + rest) || { count: BATCH_DEFAULT, sid: null, lg: null, natural: false }; await handleBatch(env, msg, req); }
-    else if (cmd === '/help') await send(env, chat, CAPS);
-    else if (CAPS_RE.test(text)) await send(env, chat, CAPS);
+    else if (cmd === '/help') await send(env, chat, CAPS + '\n\n' + ARA_HELP);
+    else if (CAPS_RE.test(text)) await send(env, chat, CAPS + '\n\n' + ARA_HELP);
     else if (text.length < 40 && EXAM_RE.test(normAr(text))) await send(env, chat, '📝 امتحن نفسك: اختبار ذاتي على المنهج.\n' + EXAM_URL, [[{ text: 'امتحن نفسك 📝', url: EXAM_URL }]]);
     else if (text.length < 40 && APP_RE.test(normAr(text))) await send(env, chat, '📱 تطبيق بكالوريا: شات تسأله في أي مادة والإجابة تيجي على طول، وتقدر تحفظ أي إجابة PDF.\n' + APP_URL, [[{ text: 'افتح التطبيق 📱', url: APP_URL }]]);
     else if (msg.chat.type === 'private' || (msg.reply_to_message && msg.reply_to_message.from && msg.reply_to_message.from.is_bot)) await onAsk(env, chat, text);

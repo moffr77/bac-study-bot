@@ -20,6 +20,7 @@ const PART = args.part && args.part !== 'all' ? Number(args.part) : null;
 const MERGE = args.merge && args.merge !== 'none' ? String(args.merge).split(',').map(x => x.trim()).filter(Boolean) : [];
 const SUBMAP = args['subject-map'] ? JSON.parse(fs.readFileSync(args['subject-map'], 'utf8')) : {};
 const ASSUME = args['assume-part'] && args['assume-part'] !== 'none' ? Number(args['assume-part']) : null;
+const ALLOW_NEW = args['allow-new'] ? Number(args['allow-new']) : 0;
 
 const tpl = fs.readFileSync(TEMPLATE, 'utf8');
 const a = tpl.indexOf('const STOP = new Set(');
@@ -171,10 +172,11 @@ for (const r of qrows) {
   // hard gate: the stored key must be one of the question's own option letters (أ/ب/ج/د), never Latin, never empty
   const okKey = typeof r.k === 'string' && (d.o || []).some(o => o.l === r.k.trim()) && /^[أبجدهـ]$/.test(r.k.trim());
   if (!okKey) { badKey.push(r.id); continue; }
-  if (OLD && !OLD.has(n)) { notAllowed.push(n); }
+  if (OLD && !OLD.has(n) && !(ALLOW_NEW && n >= ALLOW_NEW)) { notAllowed.push(n); }
   else (INDEX[key] = INDEX[key] || []).push(n);
   let quote = String(r.qt || '').trim();
-  if (!quote) { quote = bestQuote(d.sid, String(d.q || ''), (d.o || []).map(o => o.t).join(' ')); if (!quote) noQuote++; }
+  if (!quote && d.src !== 'exam') { quote = bestQuote(d.sid, String(d.q || ''), (d.o || []).map(o => o.t).join(' ')); if (!quote) noQuote++; }
+  if (!quote) noQuote++;
   const ev = String(r.ev || '');
   if (ev.trim()) withEv++;
   if (quote) withQt++;
